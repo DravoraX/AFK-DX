@@ -1,0 +1,11 @@
+# AFKDX  •  Core settings. Edit feature files in modules/, then /afkdx reload.
+schema-version: 1
+startup:
+  console-banner: true
+
+# The same interval applies to all ranks. Areas can override it individually.
+reward-interval-seconds: 300
+# Spectators cannot earn by default. Progress requires a continuous stay.
+allow-spectators: false
+# Log each completed grant (useful while tuning your economy).
+log-rewards: false

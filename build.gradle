@@ -1,0 +1,27 @@
+plugins { id 'java' }
+
+group = 'com.dravorax'
+version = '1.1.0'
+
+repositories {
+    mavenLocal()
+    mavenCentral()
+    maven { url = uri('https://hub.spigotmc.org/nexus/content/repositories/snapshots/') }
+}
+
+def api = providers.gradleProperty('api').getOrElse('1.21.11-R0.2-SNAPSHOT')
+dependencies {
+    def bukkit = "org.spigotmc:spigot-api:${api}:shaded@jar"
+    compileOnly bukkit
+    testImplementation bukkit
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.13.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.13.4'
+}
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}
+processResources {
+    filesMatching('plugin.yml') { expand(version: project.version) }
+}
+test { useJUnitPlatform() }

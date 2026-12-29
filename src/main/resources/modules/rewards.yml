@@ -1,0 +1,48 @@
+# Profiles are reusable. Only the highest priority matching tier pays per cycle.
+# Exactly one tier per profile must have an empty permission (the fallback).
+# Give a LuckPerms group a node with /lp group vip permission set afkdx.rank.vip true
+# Commands run as console without a slash. Tokens: {player}, {uuid}, {area}, {tier}.
+# Items are plain materials. For custom items use your item plugin's give command.
+# Optional summary replaces automatic item/bonus text in chat, /afk list and the GUI.
+# If storage is full the whole bundle waits until it fits, while the player stays.
+profiles:
+  meadow:
+    name: "Meadow"
+    tiers:
+      member:
+        permission: ""
+        priority: 0
+        items: {IRON_INGOT: 2}
+        commands: []
+      vip:
+        permission: afkdx.rank.vip
+        priority: 10
+        items: {GOLD_INGOT: 3}
+        summary: "3× gold ingot + 10 XP"
+        commands: ["experience add {player} 10 points"]
+      mvp:
+        permission: afkdx.rank.mvp
+        priority: 20
+        items: {DIAMOND: 1}
+        summary: "1× diamond + 20 XP"
+        commands: ["experience add {player} 20 points"]
+  starlight:
+    name: "Starlight"
+    tiers:
+      member:
+        permission: ""
+        priority: 0
+        commands: ["experience add {player} 15 points"]
+        summary: "15 XP"
+      vip:
+        permission: afkdx.rank.vip
+        priority: 10
+        items: {AMETHYST_SHARD: 4}
+        summary: "4× amethyst shard + 25 XP"
+        commands: ["experience add {player} 25 points"]
+      mvp:
+        permission: afkdx.rank.mvp
+        priority: 20
+        items: {EMERALD: 2}
+        summary: "2× emerald + 40 XP"
+        commands: ["experience add {player} 40 points"]

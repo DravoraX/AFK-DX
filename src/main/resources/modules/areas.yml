@@ -1,0 +1,21 @@
+# Use /afkdx wand or /afkdx pos1 and pos2, then /afkdx create garden meadow.
+# Stand on a safe floor inside the area and run /afkdx setspawn garden.
+# The first area becomes the default for /afk. Block coordinates are inclusive.
+# Overlaps use highest priority, then alphabetically first ID. Only one area pays.
+# A non-empty permission restricts entry via /afk AND earning.
+# Leave interval-seconds at 0 to use config.yml. Spawn is optional for walk-in zones.
+#
+# default-area: garden
+# areas:
+#   garden:
+#     name: "Cloud Garden"
+#     world: world
+#     min: [10, 64, 10]
+#     max: [30, 80, 30]
+#     profile: meadow
+#     priority: 0
+#     permission: ""
+#     interval-seconds: 0
+#     spawn: [20.5, 64.0, 20.5, 90.0, 0.0]  # x, y, z, yaw, pitch
+default-area: ""
+areas: {}

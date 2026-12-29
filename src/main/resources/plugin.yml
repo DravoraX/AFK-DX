@@ -1,0 +1,33 @@
+name: AFKDX
+version: '${version}'
+main: com.dravorax.afkdx.AfkDxPlugin
+api-version: '1.21'
+folia-supported: true
+description: Regional AFK rewards, rank permissions and timed travel.
+author: DravoraX
+softdepend: [LuckPerms]
+commands:
+  afk:
+    description: Visit an AFK area or see your progress.
+    usage: /afk [area|list|status|cancel]
+    permission: afkdx.use
+  afkdx:
+    aliases: [adx]
+    description: Set up AFK areas and reward profiles.
+    usage: /afkdx help
+    permission: afkdx.admin
+permissions:
+  afkdx.use:
+    default: true
+  afkdx.earn:
+    default: true
+  afkdx.admin:
+    default: op
+  afkdx.instant:
+    default: false
+  afkdx.rank.vip:
+    default: false
+  afkdx.rank.mvp:
+    default: false
+  afkdx.area.lounge:
+    default: false

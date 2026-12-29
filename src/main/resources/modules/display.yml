@@ -1,0 +1,13 @@
+# Boss bars show real time remaining and fill towards each reward.
+boss-bar: true
+# PINK, BLUE, RED, GREEN, YELLOW, PURPLE or WHITE
+reward-color: GREEN
+travel-color: PURPLE
+# SOLID, SEGMENTED_6, SEGMENTED_10, SEGMENTED_12 or SEGMENTED_20
+style: SEGMENTED_10
+teleport-titles: true
+sounds: true
+# Optional chat reminders. Use [] to disable.
+chat-at-seconds: [60, 10]
+# Show timings in chat even if all visuals are off.
+announce-entry: true
