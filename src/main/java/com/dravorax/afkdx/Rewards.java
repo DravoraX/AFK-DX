@@ -64,15 +64,18 @@ final class Rewards {
                 });
     }
 
+    static String expand(String line, String name, String uuid, Area area, Tier tier) {
+        return line.replace("{player}", name)
+                .replace("{uuid}", uuid)
+                .replace("{area}", area.id())
+                .replace("{tier}", tier.id());
+    }
+
     private static boolean dispatch(
             AfkDxPlugin plugin, String name, String uuid, Area area, Tier tier) {
         boolean ok = true;
         for (String line : tier.commands()) {
-            String command =
-                    line.replace("{player}", name)
-                            .replace("{uuid}", uuid)
-                            .replace("{area}", area.id())
-                            .replace("{tier}", tier.id());
+            String command = expand(line, name, uuid, area, tier);
             try {
                 if (Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command)) continue;
             } catch (RuntimeException ex) {

@@ -1,12 +1,24 @@
-# AFKDX 1.1.0 verification
+# AFKDX 1.2.0 verification
 
 ## Automated tests
 
-The 13 JUnit cases cover countdown rounding, zero delay, lag, duration formatting, inclusive bounds, cross-world selection rejection, rank resolution, default settings, overlap priority, spawn ownership, failed edits, external file changes, invalid profiles and reserved IDs. Run `gradlew.bat test` or `./gradlew test`.
+The 18 JUnit cases cover timers, region selection, rank resolution, configuration loading and safe edits. The new cases check multiple command expansion and order, simple and ranked profiles, display overrides, stable command IDs, legacy area names, invalid commands and duplicate profiles. Run `gradlew.bat test` or `./gradlew test`.
 
 The suite passed with Spigot API 1.21.11-R0.2 and 26.1, 26.1.1, 26.1.2, 26.2 and 26.3 R0.1 snapshots. The distributable JAR is built against 1.21.11. Class file version 65 targets Java 21. The Folia-only adapter is exercised on real servers separately.
 
-## Local runtime checks
+## Version 1.2.0 gameplay checks
+
+Paper 26.3 build 278 on Java 25 generated all default files, loaded both example profiles and completed a reload on a fresh install.
+
+Spigot 1.21.11 build 4598 on Java 21 and Folia 26.3 build 31 on Java 25 passed the following flow. The Folia client used ViaVersion and ViaBackwards 5.13.2. The tests kept the existing 1.1.0 messages, display, teleport and reward files.
+
+1. Add a simple profile to `config.yml` with two commands, `experience add {player} 7 points` and `give {player} emerald 2`. Set the interval to eight seconds on a test area with the legacy `name` key.
+2. Preview from outside the zone. Verify both commands show the current player name and neither runs.
+3. Set the display name to Cloud Garden and the reward color to purple. Verify `/afk list`, travel and the custom boss bar use the new name.
+4. Rename the zone to Moon Garden mid-cycle and reload. Check that the same countdown continues and the new text is visible. Preview again using the book in the admin menu.
+5. Verify one cycle grants exactly seven XP and two emeralds. The test uses built-in commands. Actual economy and points commands depend on the server's installed plugins.
+
+## Previous 1.1.0 runtime checks
 
 | Server | JVM | Checks |
 | --- | --- | --- |

@@ -1,4 +1,7 @@
 # Use &#RRGGBB and standard & codes. Empty chat messages are muted.
+# Area messages support {area} (display name), {id}, {player}, {tier} (display name),
+# {tier_id}, {profile}, {reward}, {time}, {seconds} and {interval}.
+# To change one zone, copy a message key into its display section in modules/areas.yml.
 prefix: "&#78F5CC&lᴀғᴋ&#A79BFF&lᴅx &8┃ &r"
 enter: "&#E2E8FA{area} &8• &#78F5CC{tier} &8• &f{time} &#A4B1CAuntil your first reward."
 leave: "&#A4B1CALeft &f{area}&#A4B1CA. Your timer has reset."

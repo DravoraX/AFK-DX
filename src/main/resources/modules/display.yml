@@ -1,4 +1,6 @@
 # Boss bars show real time remaining and fill towards each reward.
+# Edit the global text in messages.yml or add display: inside one area in modules/areas.yml.
+# /afkdx preview <area> [tier] shows your formatting and commands without paying anyone.
 boss-bar: true
 # PINK, BLUE, RED, GREEN, YELLOW, PURPLE or WHITE
 reward-color: GREEN

@@ -1,7 +1,19 @@
-# Profiles are reusable. Only the highest priority matching tier pays per cycle.
+# ONE REWARD FOR EVERYONE  •  Add this under profiles: alongside meadow.
+#   payday:
+#     summary: "$100 + 5 points + 1 emerald"
+#     commands:
+#       - "eco give {player} 100"
+#       - "points give {player} 5"
+#     items:
+#       EMERALD: 1
+# Replace these example commands with the ones your server provides.
+# Use /afkdx reload, /afkdx profile garden payday, then /afkdx preview garden.
+# You can also put payday under rewards: in config.yml. Define each ID only once.
+#
+# DIFFERENT REWARDS BY RANK  •  Only the highest matching tier pays per cycle.
 # Exactly one tier per profile must have an empty permission (the fallback).
 # Give a LuckPerms group a node with /lp group vip permission set afkdx.rank.vip true
-# Commands run as console without a slash. Tokens: {player}, {uuid}, {area}, {tier}.
+# Every listed command runs as console. Tokens: {player}, {uuid}, {area} (ID), {tier} (ID).
 # Items are plain materials. For custom items use your item plugin's give command.
 # Optional summary replaces automatic item/bonus text in chat, /afk list and the GUI.
 # If storage is full the whole bundle waits until it fits, while the player stays.
@@ -12,37 +24,54 @@ profiles:
       member:
         permission: ""
         priority: 0
-        items: {IRON_INGOT: 2}
-        commands: []
+        display-name: "Member"
+        items:
+          IRON_INGOT: 2
       vip:
         permission: afkdx.rank.vip
         priority: 10
-        items: {GOLD_INGOT: 3}
+        display-name: "VIP"
+        items:
+          GOLD_INGOT: 3
         summary: "3× gold ingot + 10 XP"
-        commands: ["experience add {player} 10 points"]
+        commands:
+          - "experience add {player} 10 points"
+          # - "eco give {player} 100"
+          # - "points give {player} 5"
       mvp:
         permission: afkdx.rank.mvp
         priority: 20
-        items: {DIAMOND: 1}
+        display-name: "MVP"
+        items:
+          DIAMOND: 1
         summary: "1× diamond + 20 XP"
-        commands: ["experience add {player} 20 points"]
+        commands:
+          - "experience add {player} 20 points"
   starlight:
     name: "Starlight"
     tiers:
       member:
         permission: ""
         priority: 0
-        commands: ["experience add {player} 15 points"]
+        display-name: "Member"
+        commands:
+          - "experience add {player} 15 points"
         summary: "15 XP"
       vip:
         permission: afkdx.rank.vip
         priority: 10
-        items: {AMETHYST_SHARD: 4}
+        display-name: "VIP"
+        items:
+          AMETHYST_SHARD: 4
         summary: "4× amethyst shard + 25 XP"
-        commands: ["experience add {player} 25 points"]
+        commands:
+          - "experience add {player} 25 points"
       mvp:
         permission: afkdx.rank.mvp
         priority: 20
-        items: {EMERALD: 2}
+        display-name: "MVP"
+        items:
+          EMERALD: 2
         summary: "2× emerald + 40 XP"
-        commands: ["experience add {player} 40 points"]
+        commands:
+          - "experience add {player} 40 points"

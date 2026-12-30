@@ -9,3 +9,26 @@ reward-interval-seconds: 300
 allow-spectators: false
 # Log each completed grant (useful while tuning your economy).
 log-rewards: false
+
+# QUICK REWARDS  •  Give money AND points in one payout
+# Remove the leading "# " from the six YAML lines below. Keep the indentation.
+# Change the commands to match the economy and points plugins on your server.
+# Each dash runs one console command, in order. A leading slash is optional.
+#
+# rewards:
+#   payday:
+#     summary: "&#78F5CC$100 &7+ &#C5B8FF5 points"
+#     commands:
+#       - "eco give {player} 100"
+#       - "points give {player} 5"
+#
+# 1. Run /afkdx reload
+# 2. Assign the profile with /afkdx profile garden payday
+# 3. Check it without paying anyone with /afkdx preview garden
+# Replace garden with your area ID. To add a second profile, line it up with payday.
+# Add items under the same profile if desired. See modules/rewards.yml for rank examples.
+# Profile IDs must be unique across both files.
+#
+# DISPLAY  •  /afkdx rename garden &#78F5CC&lCloud Garden
+# /afkdx color garden purple changes just that area's reward bar.
+# See modules/areas.yml for custom text, modules/display.yml for server defaults.

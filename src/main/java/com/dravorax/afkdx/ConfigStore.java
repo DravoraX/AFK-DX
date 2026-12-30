@@ -104,9 +104,9 @@ final class ConfigStore {
         Display display =
                 new Display(
                         flag(d, "boss-bar"),
-                        BarColor.valueOf(str(d, "reward-color")),
-                        BarColor.valueOf(str(d, "travel-color")),
-                        BarStyle.valueOf(str(d, "style")),
+                        option(d, "reward-color", BarColor.class),
+                        option(d, "travel-color", BarColor.class),
+                        option(d, "style", BarStyle.class),
                         flag(d, "teleport-titles"),
                         flag(d, "sounds"),
                         Set.copyOf(reminders),
@@ -122,7 +122,7 @@ final class ConfigStore {
                                     StandardCharsets.UTF_8));
             for (String key : defaults.getKeys(false)) messages.put(key, str(msg, key));
         }
-        var profiles = profiles(section(read("modules/rewards.yml"), "profiles"));
+        var profiles = profiles(core, read("modules/rewards.yml"));
         Map<String, Area> areas = new TreeMap<>();
         Map<String, List<Area>> worlds = new HashMap<>();
         var nodes = section(regions, "areas");
@@ -132,7 +132,9 @@ final class ConfigStore {
             String w = str(c, "world");
             Box box = Box.between(point(w, c, "min"), point(w, c, "max"));
             Profile profile = profiles.get(str(c, "profile"));
-            if (profile == null || w.isBlank()) throw bad(id + " needs a world and valid profile");
+            if (profile == null || w.isBlank())
+                throw bad(
+                        id + " needs a world and valid profile. Choose from " + profiles.keySet());
             Spawn spawn = null;
             if (c.contains("spawn")) {
                 var s = coords(c, "spawn", 5);
@@ -148,7 +150,8 @@ final class ConfigStore {
             Area a =
                     new Area(
                             id,
-                            c.getString("name", id),
+                            displayName(c, id),
+                            areaDisplay(c, display),
                             box,
                             profile,
                             priority(c),
@@ -194,63 +197,170 @@ final class ConfigStore {
         return result;
     }
 
-    private Map<String, Profile> profiles(ConfigurationSection nodes) {
+    private static final Set<String> AREA_TEXT =
+            Set.of(
+                    "enter",
+                    "leave",
+                    "status",
+                    "list-entry",
+                    "reward-bar",
+                    "full-bar",
+                    "full",
+                    "reminder",
+                    "reward",
+                    "partial",
+                    "travel-bar",
+                    "travel-title",
+                    "travel-subtitle",
+                    "travel-start",
+                    "arrived");
+
+    private static <E extends Enum<E>> E option(ConfigurationSection c, String key, Class<E> type) {
+        String value = str(c, key).strip().toUpperCase(Locale.ROOT);
+        try {
+            return Enum.valueOf(type, value);
+        } catch (IllegalArgumentException ex) {
+            throw bad(
+                    c.getCurrentPath()
+                            + "."
+                            + key
+                            + " must be one of "
+                            + Arrays.toString(type.getEnumConstants()));
+        }
+    }
+
+    private static String displayName(ConfigurationSection c, String fallback) {
+        String key = c.contains("display-name") ? "display-name" : "name";
+        if (!c.contains(key)) return fallback;
+        String value = str(c, key).strip();
+        if (value.isBlank()
+                || value.lines().count() != 1
+                || org.bukkit.ChatColor.stripColor(Ui.color(value)).isBlank())
+            throw bad(c.getCurrentPath() + "." + key + " needs a visible, single-line name");
+        return value;
+    }
+
+    private static AreaDisplay areaDisplay(ConfigurationSection area, Display defaults) {
+        if (!area.contains("display"))
+            return new AreaDisplay(
+                    defaults.bar(),
+                    defaults.reward(),
+                    defaults.travel(),
+                    defaults.style(),
+                    Map.of());
+        var d = section(area, "display");
+        Map<String, String> text = new HashMap<>();
+        for (String key : d.getKeys(false)) {
+            if (Set.of("boss-bar", "reward-color", "travel-color", "style").contains(key)) continue;
+            if (!AREA_TEXT.contains(key))
+                throw bad("Unknown display setting " + d.getCurrentPath() + "." + key);
+            text.put(key, str(d, key));
+        }
+        return new AreaDisplay(
+                d.contains("boss-bar") ? flag(d, "boss-bar") : defaults.bar(),
+                d.contains("reward-color")
+                        ? option(d, "reward-color", BarColor.class)
+                        : defaults.reward(),
+                d.contains("travel-color")
+                        ? option(d, "travel-color", BarColor.class)
+                        : defaults.travel(),
+                d.contains("style") ? option(d, "style", BarStyle.class) : defaults.style(),
+                Map.copyOf(text));
+    }
+
+    private Map<String, Profile> profiles(ConfigurationSection core, ConfigurationSection module) {
         Map<String, Profile> profiles = new TreeMap<>();
+        readProfiles(section(module, "profiles"), profiles);
+        if (core.contains("rewards")) readProfiles(section(core, "rewards"), profiles);
+        if (profiles.isEmpty())
+            throw bad(
+                    "Define at least one profile under config.yml rewards or modules/rewards.yml"
+                        + " profiles");
+        return Collections.unmodifiableMap(profiles);
+    }
+
+    private void readProfiles(ConfigurationSection nodes, Map<String, Profile> profiles) {
         for (String id : nodes.getKeys(false)) {
             checkId(id);
+            if (profiles.containsKey(id))
+                throw bad(
+                        "Duplicate reward profile '"
+                                + id
+                                + "' in config.yml and modules/rewards.yml. Use a unique ID.");
             var p = section(nodes, id);
-            var tiers = section(p, "tiers");
-            var options = new ArrayList<Tier>();
-            Set<Integer> priorities = new HashSet<>();
-            for (String key : tiers.getKeys(false)) {
-                checkId(key);
-                var c = section(tiers, key);
-                int priority = priority(c);
-                if (!priorities.add(priority)) throw bad(id + " has duplicate tier priorities");
-                Map<Material, Integer> items = new LinkedHashMap<>();
-                if (c.contains("items")) {
-                    var rewards = section(c, "items");
-                    int slots = 0;
-                    for (String name : rewards.getKeys(false)) {
-                        Material m = Material.getMaterial(name);
-                        if (m == null || m.isLegacy() || !m.isItem() || m.isAir())
-                            throw bad("Invalid item " + name + " in " + id);
-                        items.put(m, number(rewards, name, 1, 2304));
-                        slots += Math.ceilDiv(items.get(m), m.getMaxStackSize());
-                    }
-                    if (slots > 36)
-                        throw bad("Reward exceeds 36 inventory slots in " + id + "." + key);
+            List<Tier> options = new ArrayList<>();
+            if (!p.contains("tiers")) {
+                if (p.contains("permission") || p.contains("priority"))
+                    throw bad(
+                            p.getCurrentPath()
+                                    + ": put rank permissions and priorities under tiers");
+                options.add(tier("member", p, false));
+            } else {
+                if (p.contains("items") || p.contains("commands") || p.contains("summary"))
+                    throw bad(
+                            p.getCurrentPath()
+                                    + ": move items, commands and summary into each tier");
+                var tiers = section(p, "tiers");
+                Set<Integer> priorities = new HashSet<>();
+                for (String key : tiers.getKeys(false)) {
+                    checkId(key);
+                    Tier tier = tier(key, section(tiers, key), true);
+                    if (!priorities.add(tier.priority()))
+                        throw bad(id + " has duplicate tier priorities");
+                    options.add(tier);
                 }
-                List<String> commands = new ArrayList<>();
-                if (c.contains("commands"))
-                    for (Object raw : list(c, "commands")) {
-                        if (!(raw instanceof String line)
-                                || line.isBlank()
-                                || line.strip().startsWith("/")
-                                || line.contains("\n")
-                                || line.contains("\r"))
-                            throw bad("Invalid console command in " + id + "." + key);
-                        commands.add(line.strip());
-                    }
-                if (items.isEmpty() && commands.isEmpty())
-                    throw bad("Empty reward in " + id + "." + key);
-                options.add(
-                        new Tier(
-                                key,
-                                permission(c),
-                                priority,
-                                Collections.unmodifiableMap(items),
-                                List.copyOf(commands),
-                                c.getString("summary", "")));
+                options.sort(Comparator.comparingInt(Tier::priority).reversed());
+                if (options.stream().filter(o -> o.permission().isEmpty()).count() != 1
+                        || !options.getLast().permission().isEmpty())
+                    throw bad(id + " must have one fallback tier with the lowest priority");
             }
-            options.sort(Comparator.comparingInt(Tier::priority).reversed());
-            if (options.stream().filter(o -> o.permission().isEmpty()).count() != 1
-                    || !options.getLast().permission().isEmpty())
-                throw bad(id + " must have one fallback tier with the lowest priority");
-            profiles.put(id, new Profile(id, p.getString("name", id), List.copyOf(options)));
+            profiles.put(id, new Profile(id, displayName(p, id), List.copyOf(options)));
         }
-        if (profiles.isEmpty()) throw bad("Define at least one reward profile");
-        return Collections.unmodifiableMap(profiles);
+    }
+
+    private Tier tier(String key, ConfigurationSection c, boolean ranked) {
+        Map<Material, Integer> items = new LinkedHashMap<>();
+        if (c.contains("items")) {
+            var rewards = section(c, "items");
+            int slots = 0;
+            for (String name : rewards.getKeys(false)) {
+                Material m = Material.getMaterial(name);
+                if (m == null || m.isLegacy() || !m.isItem() || m.isAir())
+                    throw bad("Invalid item " + name + " in " + c.getCurrentPath());
+                items.put(m, number(rewards, name, 1, 2304));
+                slots += Math.ceilDiv(items.get(m), m.getMaxStackSize());
+            }
+            if (slots > 36) throw bad("Reward exceeds 36 inventory slots in " + c.getCurrentPath());
+        }
+
+        List<String> commands = new ArrayList<>();
+        if (c.contains("commands")) {
+            List<?> lines =
+                    c.isString("commands") ? List.of(str(c, "commands")) : list(c, "commands");
+            int index = 0;
+            for (Object raw : lines) {
+                String path = c.getCurrentPath() + ".commands[" + (++index) + "]";
+                if (!(raw instanceof String command)
+                        || command.contains("\n")
+                        || command.contains("\r"))
+                    throw bad(path + " must be one quoted command per line");
+                String line = command.strip();
+                if (line.startsWith("/")) line = line.substring(1).stripLeading();
+                if (line.isEmpty() || line.startsWith("/"))
+                    throw bad(path + " needs a console command");
+                commands.add(line);
+            }
+        }
+        if (items.isEmpty() && commands.isEmpty())
+            throw bad(c.getCurrentPath() + " needs items or commands");
+        return new Tier(
+                key,
+                ranked ? displayName(c, key) : key,
+                permission(c),
+                priority(c),
+                Collections.unmodifiableMap(items),
+                List.copyOf(commands),
+                c.contains("summary") ? str(c, "summary") : "");
     }
 
     static void areaId(String id) {

@@ -93,20 +93,9 @@ public final class AfkDxPlugin extends JavaPlugin {
                         if (a.allows(p::hasPermission)) {
                             found = true;
                             Tier tier = a.profile().select(p::hasPermission);
-                            String line =
-                                    ui.text(
-                                            "list-entry",
-                                            "id",
-                                            a.id(),
-                                            "area",
-                                            a.name(),
-                                            "time",
-                                            Ui.time(a.interval()),
-                                            "reward",
-                                            tier.summary(),
-                                            "tier",
-                                            tier.id());
-                            p.sendMessage(line + (a.spawn() == null ? ui.text("walk-in") : ""));
+                            String line = ui.areaText(p, "list-entry", a, tier, a.interval());
+                            if (!line.isEmpty())
+                                p.sendMessage(line + (a.spawn() == null ? ui.text("walk-in") : ""));
                         }
                     if (!found) ui.info(p, "No accessible areas yet.");
                 }
@@ -132,6 +121,16 @@ public final class AfkDxPlugin extends JavaPlugin {
             if (args.length == 3)
                 switch (args[0]) {
                     case "profile", "create" -> options.addAll(settings.profiles().keySet());
+                    case "color" -> {
+                        options.add("default");
+                        for (var c : org.bukkit.boss.BarColor.values())
+                            options.add(c.name().toLowerCase(Locale.ROOT));
+                    }
+                    case "preview" -> {
+                        Area area = settings.areas().get(args[1].toLowerCase(Locale.ROOT));
+                        if (area != null)
+                            for (Tier tier : area.profile().tiers()) options.add(tier.id());
+                    }
                     case "remove" -> options.add("confirm");
                     case "interval" -> options.addAll(List.of("0", "60", "300", "3600"));
                 }

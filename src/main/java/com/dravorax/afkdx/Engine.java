@@ -30,7 +30,7 @@ final class Engine implements Listener, Runnable {
         volatile Area area;
         Settings snapshot;
         final Timer timer;
-        final BossBar bar;
+        BossBar bar;
         int last = -1;
 
         Countdown(Area area, Timer timer, BossBar bar) {
@@ -69,13 +69,32 @@ final class Engine implements Listener, Runnable {
         }
     }
 
-    private BossBar bar(Player player, BarColor color) {
-        var d = plugin.settings.display();
-        if (!d.bar()) return null;
-        BossBar bar = Bukkit.createBossBar("", color, d.style());
+    private BossBar bar(Player player, Area area, boolean travel) {
+        var display = area.display();
+        if (!display.bar()) return null;
+        BossBar bar =
+                Bukkit.createBossBar(
+                        "", travel ? display.travel() : display.reward(), display.style());
         bar.setProgress(0);
         bar.addPlayer(player);
         return bar;
+    }
+
+    private void refresh(Player player, Countdown state, Area area, Settings settings) {
+        state.area = area;
+        state.snapshot = settings;
+        if (state instanceof Trip t && t.checking) return;
+        if (state.bar != null && !area.display().bar()) {
+            state.close();
+            state.bar = null;
+        } else if (state.bar == null) {
+            state.bar = bar(player, area, state instanceof Trip);
+        } else {
+            state.bar.setColor(
+                    state instanceof Trip ? area.display().travel() : area.display().reward());
+            state.bar.setStyle(area.display().style());
+        }
+        state.last = -1;
     }
 
     @Override
@@ -105,12 +124,6 @@ final class Engine implements Listener, Runnable {
         }
     }
 
-    private static boolean sameDisplay(Settings previous, Settings next) {
-        return previous == next
-                || (previous.display().equals(next.display())
-                        && previous.messages().equals(next.messages()));
-    }
-
     private void update(Player p, long now) {
         Settings settings = plugin.settings;
         UUID id = p.getUniqueId();
@@ -124,16 +137,12 @@ final class Engine implements Listener, Runnable {
             leave(p, true);
             return;
         }
-        if (s != null
-                && s.snapshot != settings
-                && s.area.equals(area)
-                && sameDisplay(s.snapshot, settings)) {
-            s.area = area;
-            s.snapshot = settings;
+        if (s != null && s.snapshot != settings && s.area.sameRules(area)) {
+            refresh(p, s, area, settings);
         }
         if (s == null || s.snapshot != settings || s.area != area) {
             leave(p, false);
-            s = new Stay(area, now, bar(p, settings.display().reward()));
+            s = new Stay(area, now, bar(p, area, false));
             s.snapshot = settings;
             stays.put(id, s);
             if (settings.display().announce()) describe(p, "enter", s, now);
@@ -145,7 +154,7 @@ final class Engine implements Listener, Runnable {
             s.timer.restart(now);
             if (!Rewards.items(p, tier)) {
                 s.timer.restart(now - area.interval() * Timer.SECOND);
-                if (!s.full) ui.tell(p, "full");
+                if (!s.full) ui.areaMessage(p, "full", area, tier, 0);
                 s.full = true;
                 s.retry = now + 2 * Timer.SECOND;
             } else {
@@ -158,17 +167,9 @@ final class Engine implements Listener, Runnable {
                         success -> {
                             if (!p.isOnline()) return;
                             if (success) {
-                                ui.tell(
-                                        p,
-                                        "reward",
-                                        "area",
-                                        area.name(),
-                                        "tier",
-                                        tier.id(),
-                                        "reward",
-                                        tier.summary());
+                                ui.areaMessage(p, "reward", area, tier, 0);
                                 ui.sound(p, "entity.player.levelup", 1.35f);
-                            } else ui.tell(p, "partial");
+                            } else ui.areaMessage(p, "partial", area, tier, 0);
                         });
                 if (stays.get(id) != s) return;
                 seconds = area.interval();
@@ -179,34 +180,27 @@ final class Engine implements Listener, Runnable {
             if (s.last != -1 && settings.display().reminders().contains(seconds))
                 describe(p, "reminder", s, now);
             if (s.bar != null)
-                s.render(s.full ? ui.text("full-bar") : description(p, "reward-bar", s, now), now);
+                s.render(
+                        ui.areaText(
+                                p,
+                                s.full ? "full-bar" : "reward-bar",
+                                area,
+                                area.profile().select(p::hasPermission),
+                                seconds),
+                        now);
             s.last = seconds;
         } else if (s.bar != null && !s.full) s.bar.setProgress(s.timer.progress(now));
     }
 
-    private String description(Player p, String key, Stay s, long now) {
-        Tier tier = s.area.profile().select(p::hasPermission);
-        return ui.text(
-                key,
-                "area",
-                s.area.name(),
-                "tier",
-                tier.id(),
-                "time",
-                Ui.time(s.timer.remaining(now)),
-                "reward",
-                plugin.settings.messages().get(key).contains("{reward}") ? tier.summary() : "");
-    }
-
     private void describe(Player p, String key, Stay s, long now) {
-        String line = description(p, key, s, now);
-        if (!line.isEmpty()) p.sendMessage(ui.text("prefix") + line);
+        ui.areaMessage(
+                p, key, s.area, s.area.profile().select(p::hasPermission), s.timer.remaining(now));
     }
 
     void status(Player p) {
         Stay s = stays.get(p.getUniqueId());
         if (s == null) ui.tell(p, "idle");
-        else if (s.full) ui.tell(p, "full");
+        else if (s.full) describe(p, "full", s, System.nanoTime());
         else describe(p, "status", s, System.nanoTime());
     }
 
@@ -235,11 +229,12 @@ final class Engine implements Listener, Runnable {
                 new Trip(
                         area,
                         new Timer(now, delay),
-                        delay == 0 ? null : bar(p, settings.display().travel()),
+                        delay == 0 ? null : bar(p, area, true),
                         p.getLocation());
         trip.snapshot = settings;
         trips.put(p.getUniqueId(), trip);
-        if (delay > 0) ui.tell(p, "travel-start", "area", area.name(), "seconds", delay);
+        if (delay > 0)
+            ui.areaMessage(p, "travel-start", area, area.profile().select(p::hasPermission), delay);
         travel(p, trip, now);
     }
 
@@ -254,11 +249,12 @@ final class Engine implements Listener, Runnable {
     private boolean valid(Player p, Trip t) {
         Settings current = plugin.settings;
         if (current != t.snapshot) {
-            if (!current.travel().equals(t.snapshot.travel())
-                    || !sameDisplay(t.snapshot, current)
-                    || !t.area.equals(current.areas().get(t.area.id()))) return false;
-            t.area = current.areas().get(t.area.id());
-            t.snapshot = current;
+            Area next = current.areas().get(t.area.id());
+            if (!current.travel().equals(t.snapshot.travel()) || !t.area.sameRules(next))
+                return false;
+            if (t.last > 0 && t.snapshot.display().titles() && !current.display().titles())
+                p.resetTitle();
+            refresh(p, t, next, current);
         }
         return p.isOnline()
                 && !p.isDead()
@@ -314,16 +310,17 @@ final class Engine implements Listener, Runnable {
         }
         if (left == t.last) return;
         t.last = left;
-        String name = t.area.name();
-        t.render(ui.text("travel-bar", "area", name, "seconds", left), now);
+        Tier tier = t.area.profile().select(p::hasPermission);
+        String label = ui.areaText(p, "travel-bar", t.area, tier, left);
+        t.render(label, now);
         if (plugin.settings.display().titles())
             p.sendTitle(
-                    ui.text("travel-title", "area", name, "seconds", left),
-                    ui.text("travel-subtitle", "area", name, "seconds", left),
+                    ui.areaText(p, "travel-title", t.area, tier, left),
+                    ui.areaText(p, "travel-subtitle", t.area, tier, left),
                     1,
                     18,
                     1);
-        else if (t.bar == null) ui.info(p, ui.text("travel-bar", "area", name, "seconds", left));
+        else if (t.bar == null && !label.isEmpty()) p.sendMessage(ui.text("prefix") + label);
         ui.sound(p, "block.note_block.chime", 1.0f + 0.1f * (5 - Math.min(left, 5)));
     }
 
@@ -336,11 +333,13 @@ final class Engine implements Listener, Runnable {
 
     private void arrived(Player p, Trip t, boolean ok) {
         if (!trips.remove(p.getUniqueId(), t) || !p.isOnline()) return;
-        if (!ok || !t.area.equals(plugin.settings.at(p.getLocation()))) {
+        Area destination = plugin.settings.at(p.getLocation());
+        if (!ok || !t.area.sameRules(destination)) {
             ui.tell(p, "unsafe");
             return;
         }
-        ui.tell(p, "arrived", "area", t.area.name());
+        ui.areaMessage(
+                p, "arrived", destination, destination.profile().select(p::hasPermission), 0);
         ui.sound(p, "entity.enderman.teleport", 1.25f);
         update(p, System.nanoTime());
     }
@@ -402,7 +401,7 @@ final class Engine implements Listener, Runnable {
         if (s == null) return;
         s.close();
         if (announce && plugin.settings.display().announce())
-            ui.tell(p, "leave", "area", s.area.name());
+            describe(p, "leave", s, System.nanoTime());
     }
 
     void clear(Player p) {
@@ -436,7 +435,7 @@ final class Engine implements Listener, Runnable {
                 && from.getBlockY() == to.getBlockY()
                 && from.getBlockZ() == to.getBlockZ()
                 && from.getWorld() == to.getWorld()) return;
-        if (!s.area.equals(plugin.settings.at(to))) leave(p, true);
+        if (!s.area.sameRules(plugin.settings.at(to))) leave(p, true);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

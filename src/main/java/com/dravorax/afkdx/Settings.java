@@ -36,13 +36,33 @@ record Settings(
             Set<Integer> reminders,
             boolean announce) {}
 
+    record AreaDisplay(
+            boolean bar,
+            BarColor reward,
+            BarColor travel,
+            BarStyle style,
+            Map<String, String> templates) {
+        String template(String key, Map<String, String> defaults) {
+            return templates.getOrDefault(key, defaults.get(key));
+        }
+    }
+
     record Tier(
             String id,
+            String name,
             String permission,
             int priority,
             Map<Material, Integer> items,
             List<String> commands,
             String label) {
+        boolean samePayout(Tier other) {
+            return id.equals(other.id)
+                    && permission.equals(other.permission)
+                    && priority == other.priority
+                    && items.equals(other.items)
+                    && commands.equals(other.commands);
+        }
+
         String summary() {
             if (!label.isBlank()) return label;
             var parts = new ArrayList<String>();
@@ -61,6 +81,13 @@ record Settings(
     }
 
     record Profile(String id, String name, List<Tier> tiers) {
+        boolean samePayouts(Profile other) {
+            if (!id.equals(other.id) || tiers.size() != other.tiers.size()) return false;
+            for (int i = 0; i < tiers.size(); i++)
+                if (!tiers.get(i).samePayout(other.tiers.get(i))) return false;
+            return true;
+        }
+
         Tier select(Predicate<String> granted) {
             for (Tier t : tiers) if (t.permission.isEmpty() || granted.test(t.permission)) return t;
             throw new IllegalStateException("No fallback tier for " + id);
@@ -106,12 +133,26 @@ record Settings(
     record Area(
             String id,
             String name,
+            AreaDisplay display,
             Box box,
             Profile profile,
             int priority,
             String permission,
             int interval,
             Spawn spawn) {
+        // A cosmetic edit should never cost a player a countdown or a pending payout.
+        boolean sameRules(Area other) {
+            return this == other
+                    || (other != null
+                            && id.equals(other.id)
+                            && box.equals(other.box)
+                            && priority == other.priority
+                            && permission.equals(other.permission)
+                            && interval == other.interval
+                            && Objects.equals(spawn, other.spawn)
+                            && profile.samePayouts(other.profile));
+        }
+
         boolean allows(Predicate<String> granted) {
             return permission.isEmpty() || granted.test(permission);
         }

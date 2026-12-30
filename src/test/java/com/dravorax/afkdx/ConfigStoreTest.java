@@ -127,6 +127,126 @@ class ConfigStoreTest {
     }
 
     @Test
+    void simpleRewardsWorkAlongsideRankedProfiles() throws Exception {
+        areas();
+        Files.writeString(
+                root.resolve("config.yml"),
+                """
+
+                rewards:
+                  payday:
+                    summary: "100 coins + 5 points"
+                    commands:
+                      - "/eco give {player} 100"
+                      - "points give {player} 5"
+                """,
+                StandardOpenOption.APPEND);
+        store.load();
+        var settings = store.edit(doc -> doc.set("areas.lake.profile", "payday"));
+        assertTrue(settings.profiles().containsKey("main"));
+        var a = settings.areas().get("lake");
+        var tier = a.profile().select(n -> false);
+        assertEquals("100 coins + 5 points", tier.summary());
+        assertEquals(
+                List.of("eco give Alex 100", "points give Alex 5"),
+                tier.commands().stream()
+                        .map(cmd -> Rewards.expand(cmd, "Alex", "uuid", a, tier))
+                        .toList());
+    }
+
+    @Test
+    void displayEditsPreserveProgressAndStableCommandIds() throws Exception {
+        areas();
+        Files.writeString(
+                regions,
+                Files.readString(regions).replace("lake:\n", "lake:\n    name: Old Name\n"));
+        var original = store.load().areas().get("lake");
+        assertEquals("Old Name", original.name());
+        Files.writeString(
+                rewards,
+                Files.readString(rewards)
+                        .replace(
+                                "priority: 1",
+                                "priority: 1, display-name: \"Gold Club\", summary: \"5 points\""));
+        var cfg =
+                store.edit(
+                        doc -> {
+                            doc.set("areas.lake.display-name", "&#78F5CCCloud Garden");
+                            doc.set("areas.lake.display.reward-color", "purple");
+                            doc.set("areas.lake.display.style", "solid");
+                            doc.set(
+                                    "areas.lake.display.reward-bar",
+                                    "{area} • {tier} • {reward} • {time} / {interval} • {id}");
+                        });
+        var a = cfg.areas().get("lake");
+        var tier = a.profile().select(n -> true);
+        assertTrue(original.sameRules(a));
+        assertEquals("PURPLE", a.display().reward().name());
+        assertEquals("SOLID", a.display().style().name());
+        assertEquals(cfg.display().travel(), a.display().travel());
+        assertEquals(
+                cfg.messages().get("travel-bar"),
+                a.display().template("travel-bar", cfg.messages()));
+        String title =
+                Ui.format(a.display().template("reward-bar", cfg.messages()), "Alex", a, tier, 63);
+        assertEquals(
+                "Cloud Garden • Gold Club • 5 points • 01:03 / 05:00 • lake",
+                org.bukkit.ChatColor.stripColor(title));
+        assertEquals(
+                "pay Alex uuid lake pro",
+                Rewards.expand("pay {player} {uuid} {area} {tier}", "Alex", "uuid", a, tier));
+        assertFalse(
+                a.sameRules(
+                        store.edit(doc -> doc.set("areas.lake.interval-seconds", 60))
+                                .areas()
+                                .get("lake")));
+        Files.writeString(rewards, Files.readString(rewards).replace("say pro", "say another"));
+        assertFalse(a.sameRules(store.load().areas().get("lake")));
+    }
+
+    @Test
+    void invalidBarOrInvisibleNameCannotOverwriteAreas() throws Exception {
+        areas();
+        store.load();
+        String before = Files.readString(regions);
+        for (String path :
+                List.of("display.reward-color", "display.style", "display.typo", "display-name")) {
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> store.edit(doc -> doc.set("areas.lake." + path, "&b")));
+            assertEquals(before, Files.readString(regions));
+        }
+    }
+
+    @Test
+    void duplicateAndAmbiguousProfilesFailClearly() throws Exception {
+        var core = root.resolve("config.yml");
+        String before = Files.readString(core);
+        Files.writeString(core, before + "\nrewards:\n  main:\n    commands: say duplicate\n");
+        assertTrue(
+                assertThrows(IllegalArgumentException.class, store::load)
+                        .getMessage()
+                        .contains("Duplicate reward profile"));
+        Files.writeString(core, before);
+        Files.writeString(rewards, "profiles:\n  mixed:\n    commands: say hello\n    tiers: {}\n");
+        assertTrue(
+                assertThrows(IllegalArgumentException.class, store::load)
+                        .getMessage()
+                        .contains("into each tier"));
+    }
+
+    @Test
+    void errorsIdentifyTheBadCommandAndDoNotDiscardTheRestSilently() throws Exception {
+        Files.writeString(rewards, "profiles:\n  cash:\n    commands: [\"one\",\"/\"]\n");
+        var error = assertThrows(IllegalArgumentException.class, store::load);
+        assertTrue(error.getMessage().contains("profiles.cash.commands[2]"));
+        Files.writeString(rewards, "profiles:\n  cash:\n    commands: /pay {player} 25\n");
+        assertEquals(
+                List.of("pay {player} 25"),
+                store.load().profiles().get("cash").tiers().getFirst().commands());
+    }
+
+    @Test
     void invalidNamesCannotBecomeYamlPathsOrCommands() {
         for (String id : List.of("a.b", "list", "cancel", "bad id", "U", "")) {
             assertThrows(IllegalArgumentException.class, () -> ConfigStore.areaId(id));

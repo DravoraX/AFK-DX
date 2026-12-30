@@ -61,9 +61,9 @@ class TimingTest {
 
     @Test
     void rankIsResolvedAtEachGrant() {
-        var fallback = new Tier("member", "", 0, Map.of(), List.of("base"), "");
-        var vip = new Tier("vip", "x.vip", 10, Map.of(), List.of("vip"), "");
-        var mvp = new Tier("mvp", "x.mvp", 20, Map.of(), List.of("mvp"), "Top rank bonus");
+        var fallback = new Tier("member", "Member", "", 0, Map.of(), List.of("base"), "");
+        var vip = new Tier("vip", "VIP", "x.vip", 10, Map.of(), List.of("vip"), "");
+        var mvp = new Tier("mvp", "MVP", "x.mvp", 20, Map.of(), List.of("mvp"), "Top rank bonus");
         assertEquals("Top rank bonus", mvp.summary());
         var profile = new Profile("main", "Main", List.of(mvp, vip, fallback));
         var nodes = new HashSet<String>();

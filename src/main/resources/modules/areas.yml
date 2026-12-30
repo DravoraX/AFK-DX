@@ -8,7 +8,16 @@
 # default-area: garden
 # areas:
 #   garden:
-#     name: "Cloud Garden"
+#     display-name: "&#78F5CC&lCloud Garden"
+#     display:
+#       reward-color: PURPLE
+#       travel-color: BLUE
+#       style: SEGMENTED_10
+#       reward-bar: "{area} &8◆ &f{time} &8• &r{reward}"
+#       travel-bar: "&fTravelling to {area} &8• &f{seconds}s"
+#       travel-subtitle: "&7Next stop &8› &r{area}"
+#       enter: "&fWelcome to {area} &8• &r{reward} &7every {interval}"
+#       reward: "&#78F5CC+ &r{reward} &8• &r{area}"
 #     world: world
 #     min: [10, 64, 10]
 #     max: [30, 80, 30]
@@ -17,5 +26,8 @@
 #     permission: ""
 #     interval-seconds: 0
 #     spawn: [20.5, 64.0, 20.5, 90.0, 0.0]  # x, y, z, yaw, pitch
+# Only include overrides you want. Missing settings inherit the global defaults.
+# /afkdx rename garden Cloud Garden keeps /afk garden and reward commands unchanged.
+# Text tokens: {area} {id} {player} {tier} {tier_id} {profile} {reward} {time} {seconds} {interval}
 default-area: ""
 areas: {}

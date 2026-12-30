@@ -3,6 +3,7 @@ package com.dravorax.afkdx;
 import static com.dravorax.afkdx.Settings.*;
 
 import org.bukkit.*;
+import org.bukkit.boss.BarColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.*;
@@ -16,7 +17,17 @@ import java.util.*;
 
 final class Admin implements Listener {
     static final List<String> AREA_COMMANDS =
-            List.of("setspawn", "default", "profile", "interval", "resize", "remove", "edit");
+            List.of(
+                    "setspawn",
+                    "default",
+                    "profile",
+                    "interval",
+                    "resize",
+                    "remove",
+                    "edit",
+                    "rename",
+                    "color",
+                    "preview");
     static final List<String> COMMANDS =
             List.of(
                     "gui",
@@ -25,6 +36,9 @@ final class Admin implements Listener {
                     "pos1",
                     "pos2",
                     "create",
+                    "rename",
+                    "color",
+                    "preview",
                     "edit",
                     "resize",
                     "setspawn",
@@ -96,6 +110,10 @@ final class Admin implements Listener {
             String sub = args.length == 0 ? "gui" : args[0].toLowerCase(Locale.ROOT);
             Settings cfg = plugin.settings;
             switch (sub) {
+                case "rename", "color", "preview" -> {
+                    presentation(sender, cfg, sub, args);
+                    return;
+                }
                 case "reload" -> {
                     plugin.apply(cfg, null);
                     ui.info(
@@ -113,6 +131,8 @@ final class Admin implements Listener {
                         ui.info(
                                 sender,
                                 a.id()
+                                        + " &8• &f"
+                                        + a.name()
                                         + " &8• &f"
                                         + a.box().min().world()
                                         + " &8• &f"
@@ -171,12 +191,99 @@ final class Admin implements Listener {
         }
     }
 
+    private void presentation(CommandSender sender, Settings cfg, String sub, String[] args)
+            throws Exception {
+        String usage =
+                "/afkdx "
+                        + sub
+                        + " <area> "
+                        + switch (sub) {
+                            case "rename" -> "<display name...>";
+                            case "color" -> "<color|default>";
+                            default -> "[tier]";
+                        };
+        if (args.length < 2 || (!sub.equals("preview") && args.length < 3))
+            throw new IllegalArgumentException(usage);
+        String id = args[1].toLowerCase(Locale.ROOT);
+        Area a = cfg.areas().get(id);
+        if (a == null) throw new IllegalArgumentException("Unknown area: " + id);
+        String path = "areas." + id;
+        if (sub.equals("rename")) {
+            String name = String.join(" ", Arrays.copyOfRange(args, 2, args.length)).strip();
+            plugin.apply(
+                    cfg,
+                    doc -> {
+                        doc.set(path + ".display-name", name);
+                        doc.set(path + ".name", null);
+                    });
+            ui.info(sender, "&#78F5CC" + id + " &8› &f" + name);
+        } else if (sub.equals("color")) {
+            String value =
+                    args[2].equalsIgnoreCase("default") ? null : args[2].toUpperCase(Locale.ROOT);
+            plugin.apply(cfg, doc -> doc.set(path + ".display.reward-color", value));
+            ui.info(
+                    sender,
+                    "&#78F5CC"
+                            + id
+                            + " &8• &fReward bar &8› &f"
+                            + (value == null ? "default" : value));
+        } else {
+            Tier tier =
+                    args.length > 2
+                            ? a.profile().tiers().stream()
+                                    .filter(t -> t.id().equalsIgnoreCase(args[2]))
+                                    .findFirst()
+                                    .orElseThrow(
+                                            () ->
+                                                    new IllegalArgumentException(
+                                                            "Choose a tier: "
+                                                                    + a.profile().tiers().stream()
+                                                                            .map(Tier::id)
+                                                                            .toList()))
+                            : a.profile().select(sender::hasPermission);
+            String name = sender instanceof Player p ? p.getName() : "<player>";
+            String uuid = sender instanceof Player p ? p.getUniqueId().toString() : "<uuid>";
+            ui.info(
+                    sender,
+                    "&#78F5CC&lᴘʀᴇᴠɪᴇᴡ &8• &f"
+                            + a.profile().id()
+                            + " / "
+                            + tier.id()
+                            + " &8• &7No rewards given");
+            String title =
+                    Ui.format(
+                            a.display().template("reward-bar", cfg.messages()),
+                            name,
+                            a,
+                            tier,
+                            a.interval());
+            ui.info(
+                    sender,
+                    (a.display().bar() ? a.display().reward().name() : "BAR OFF")
+                            + " &8› &r"
+                            + title);
+            ui.info(sender, "&7Reward &8› &f" + tier.summary());
+            tier.items()
+                    .forEach(
+                            (item, count) ->
+                                    ui.info(sender, "&7Item &8› &f" + count + " × " + item.name()));
+            int i = 0;
+            for (String line : tier.commands())
+                sender.sendMessage(
+                        Ui.color("&7Command " + (++i) + " &8› &f")
+                                + Rewards.expand(line, name, uuid, a, tier));
+        }
+    }
+
     private void help(CommandSender p) {
         ui.info(p, "&#78F5CC&lѕᴇᴛᴜᴘ  &8•  &f/afkdx &7opens the dashboard");
         for (String line :
                 List.of(
                         "wand &7or &fpos1 &7and &fpos2 &7at opposite corners",
                         "create <id> [profile]",
+                        "rename <id> <display name...>",
+                        "color <id> <color|default>",
+                        "preview <id> [tier] &7(no payout)",
                         "setspawn <id> &7while inside",
                         "default <id> &7sets /afk",
                         "edit <id> &7or &fresize <id>",
@@ -220,7 +327,7 @@ final class Admin implements Listener {
                             doc.set(path + ".min", box.min().coords());
                             doc.set(path + ".max", box.max().coords());
                             if (a == null) {
-                                doc.set(path + ".name", id);
+                                doc.set(path + ".display-name", id);
                                 doc.set(path + ".profile", profile);
                                 doc.set(path + ".permission", "");
                                 doc.set(path + ".priority", 0);
@@ -422,7 +529,7 @@ final class Admin implements Listener {
                 () -> refresh(p, id, "setspawn", ""));
         List<String> lore = new ArrayList<>();
         for (Tier tier : a.profile().tiers())
-            lore.add("&f" + tier.id() + " &8› &7" + tier.summary());
+            lore.add("&f" + tier.name() + " &8› &7" + tier.summary());
         lore.add("");
         lore.add("&fClick to switch to &#78F5CC" + next);
         m.button(
@@ -439,6 +546,40 @@ final class Admin implements Listener {
                         "&#FFCD85&lᴍᴀᴋᴇ ᴅᴇғᴀᴜʟᴛ",
                         "&7Use for /afk without an area."),
                 () -> refresh(p, id, "default", ""));
+        m.button(
+                19,
+                icon(
+                        Material.NAME_TAG,
+                        "&#78F5CC&lᴅɪѕᴘʟᴀʏ ɴᴀᴍᴇ",
+                        "&f" + a.name(),
+                        "&7Click for the rename command."),
+                () -> {
+                    p.closeInventory();
+                    ui.info(p, "&f/afkdx rename " + id + " <display name...>");
+                    ui.info(p, "&7Example &8› &f/afkdx rename " + id + " &bCloud Garden");
+                });
+        m.button(
+                22,
+                icon(
+                        Material.WRITABLE_BOOK,
+                        "&#78F5CC&lᴘʀᴇᴠɪᴇᴡ",
+                        "&7See your boss bar, items and commands.",
+                        "&7Gives no rewards."),
+                () -> {
+                    p.closeInventory();
+                    execute(p, "preview", id);
+                });
+        var colors = BarColor.values();
+        String nextColor = colors[(a.display().reward().ordinal() + 1) % colors.length].name();
+        m.button(
+                25,
+                icon(
+                        Material.GLOW_INK_SAC,
+                        "&#BFAAFF&lʀᴇᴡᴀʀᴅ ʙᴀʀ",
+                        "&7Color  &f" + a.display().reward(),
+                        "&7Click for  &f" + nextColor,
+                        "&7Reset  &f/afkdx color " + id + " default"),
+                () -> refresh(p, id, "color", nextColor));
         m.button(
                 21,
                 icon(
